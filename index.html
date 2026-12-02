@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LoveStreak — Couple Photo Streak &amp; Face AI</title>
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -27,9 +27,6 @@
         </div>
         <button id="btnOpenFaceModal" class="btn btn-ghost btn-sm" type="button">
           🎭 Wajah Saya
-        </button>
-        <button id="btnToggleDemo" class="btn btn-ghost btn-sm hidden" type="button">
-          ⏱️ Simulasi Hari
         </button>
         <button id="btnLogout" class="btn btn-danger-ghost btn-sm" type="button">
           Keluar
@@ -161,22 +158,6 @@
 
     <!-- COUPLE DASHBOARD VIEW -->
     <section id="dashboardView" class="hidden">
-      <!-- Demo Time Shift Bar -->
-      <div id="demoBar" class="demo-bar hidden">
-        <div>
-          <strong>⏱️ Simulasi Waktu Streak (Mode Uji Coba)</strong>
-          <div style="font-size: 0.84rem; color: var(--text-muted);">
-            Tanggal efektif saat ini: <span id="demoEffectiveDate" style="color: var(--gold); font-weight: 700;">-</span>
-            (Offset: <span id="demoOffsetVal">0</span> hari)
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-ghost btn-sm" type="button" onclick="window.AppActions.shiftDay(1)">+1 Hari (Besok)</button>
-          <button class="btn btn-danger-ghost btn-sm" type="button" onclick="window.AppActions.shiftDay(2)">+2 Hari (Tes Streak Hangus)</button>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="window.AppActions.resetDay()">Reset Hari Ini</button>
-        </div>
-      </div>
-
       <div id="partnerFaceWarning" class="alert alert-warning hidden">
         ⚠️ Pasanganmu (<strong id="warnPartnerName">Pasangan</strong>) belum mendaftarkan foto wajah referensi. Minta ia login dan menekan tombol <strong>🎭 Wajah Saya</strong> agar AI bisa memverifikasi foto berdua kalian.
       </div>
@@ -184,6 +165,8 @@
         <span>⚠️ Kamu belum mendaftarkan foto wajah referensi.</span>
         <button id="btnDashEnroll" class="btn btn-gold btn-sm" type="button">Daftarkan Wajah</button>
       </div>
+
+      <div id="unpairBanner" class="alert hidden" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;"></div>
 
       <!-- Streak Hero Card -->
       <div class="card streak-hero">
@@ -214,7 +197,7 @@
               </div>
               <div style="font-size: 0.78rem; color: var(--text-muted);">Pasangan Eksklusif (2 Orang)</div>
             </div>
-            <button id="btnUnpair" class="btn btn-danger-ghost btn-sm" type="button" title="Akhiri status pasangan">Putus</button>
+            <button id="btnUnpair" class="btn btn-danger-ghost btn-sm" type="button" title="Ajukan permintaan untuk mengakhiri pasangan">Ajukan Putus</button>
           </div>
         </div>
 
@@ -364,8 +347,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-  <script src="./config.js"></script>
-  <script src="./js/faceEngine.js"></script>
-  <script src="./js/app.js"></script>
+  <script src="./config.js?v=3"></script>
+  <script src="./js/faceEngine.js?v=3"></script>
+  <script src="./js/app.js?v=3"></script>
 </body>
 </html>

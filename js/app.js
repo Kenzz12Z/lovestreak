@@ -17,7 +17,6 @@
     enrollStream: null,
     composerCam: { facingMode: "user", mirror: true },
     enrollCam: { facingMode: "user", mirror: true },
-    demoVisible: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -229,11 +228,9 @@
     renderTopbar();
 
     if (!dash.paired) {
-      $("btnToggleDemo").classList.add("hidden");
       $("pairingView").classList.remove("hidden");
       renderPairingView();
     } else {
-      $("btnToggleDemo").classList.remove("hidden");
       $("dashboardView").classList.remove("hidden");
       renderDashboard();
       await loadPhotos();
@@ -290,13 +287,34 @@
     const c = state.coupleStatus.couple;
     const partner = c.partner;
 
-    $("demoBar").classList.toggle("hidden", !state.demoVisible);
-    $("demoEffectiveDate").textContent = c.effective_today;
-    $("demoOffsetVal").textContent = c.day_offset > 0 ? `+${c.day_offset}` : `${c.day_offset}`;
-
     $("meFaceWarning").classList.toggle("hidden", state.user.has_face_enrolled);
     $("warnPartnerName").textContent = partner.display_name;
     $("partnerFaceWarning").classList.toggle("hidden", partner.has_face_enrolled);
+
+    const hasPendingUnpair = Boolean(c.unpair_requested_by_me || c.unpair_requested_by_partner);
+    $("btnUnpair").classList.toggle("hidden", hasPendingUnpair);
+    const unpairBanner = $("unpairBanner");
+    if (c.unpair_requested_by_me) {
+      unpairBanner.className = "alert alert-warning";
+      unpairBanner.innerHTML = `
+        <span>⏳ Kamu mengajukan permintaan untuk mengakhiri pasangan &amp; streak. Menunggu persetujuan <strong>${escapeHtml(partner.display_name)}</strong>.</span>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="window.AppActions.cancelUnpair()">Batalkan Permintaan</button>
+      `;
+      unpairBanner.classList.remove("hidden");
+    } else if (c.unpair_requested_by_partner) {
+      unpairBanner.className = "alert alert-error";
+      unpairBanner.innerHTML = `
+        <span>💔 <strong>${escapeHtml(partner.display_name)}</strong> mengajukan permintaan untuk mengakhiri pasangan &amp; streak kalian. Setuju?</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-danger-ghost btn-sm" type="button" onclick="window.AppActions.respondUnpair('accept')">Setujui Putus</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="window.AppActions.respondUnpair('reject')">Tolak (Tetap Bersama)</button>
+        </div>
+      `;
+      unpairBanner.classList.remove("hidden");
+    } else {
+      unpairBanner.classList.add("hidden");
+      unpairBanner.innerHTML = "";
+    }
 
     $("streakNumber").textContent = c.current_streak;
     $("longestStreak").textContent = c.longest_streak;
@@ -731,15 +749,19 @@
     });
 
     $("btnUnpair").addEventListener("click", async () => {
-      if (!confirm("Akhiri status pasangan? Kamu bisa berpasangan lagi setelah ini.")) return;
-      await rpc("unpair_couple");
-      showToast("Status pasangan diakhiri.");
-      await refreshApp();
-    });
-
-    $("btnToggleDemo").addEventListener("click", () => {
-      state.demoVisible = !state.demoVisible;
-      $("demoBar").classList.toggle("hidden", !state.demoVisible);
+      if (
+        !confirm(
+          "Ajukan permintaan putus ke pasangan? Pasanganmu harus menyetujui terlebih dahulu sebelum streak & status pasangan berakhir."
+        )
+      )
+        return;
+      try {
+        const res = await rpc("request_unpair");
+        showToast(res.message);
+        await refreshApp();
+      } catch (err) {
+        showToast(err.message);
+      }
     });
 
     $("btnOpenFaceModal").addEventListener("click", openFaceModal);
@@ -916,19 +938,22 @@
         showToast(err.message);
       }
     },
-    async shiftDay(delta) {
+    async cancelUnpair() {
       try {
-        await rpc("shift_demo_day", { p_delta: delta, p_reset: false });
-        showToast(`Simulasi maju +${delta} hari aktif.`);
+        const res = await rpc("cancel_unpair");
+        showToast(res.message);
         await refreshApp();
       } catch (err) {
         showToast(err.message);
       }
     },
-    async resetDay() {
+    async respondUnpair(action) {
+      if (action === "accept" && !confirm("Yakin menyetujui putus? Streak dan galeri pasangan ini akan diakhiri.")) {
+        return;
+      }
       try {
-        await rpc("shift_demo_day", { p_delta: 0, p_reset: true });
-        showToast("Simulasi waktu direset ke hari ini.");
+        const res = await rpc("respond_unpair", { p_action: action });
+        showToast(res.message);
         await refreshApp();
       } catch (err) {
         showToast(err.message);
