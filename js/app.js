@@ -15,8 +15,8 @@
     enrollDescriptor: null,
     composerStream: null,
     enrollStream: null,
-    composerCam: { facingMode: "user", mirrorPreview: true, flipCapture: false },
-    enrollCam: { facingMode: "user", mirrorPreview: true, flipCapture: false },
+    composerCam: { facingMode: "user", mirror: true },
+    enrollCam: { facingMode: "user", mirror: true },
     demoVisible: false,
   };
 
@@ -133,7 +133,7 @@
       });
       state[streamKey] = stream;
       videoEl.srcObject = stream;
-      videoEl.classList.toggle("mirrored", cam.mirrorPreview);
+      videoEl.classList.toggle("mirrored", cam.mirror);
       boxEl.classList.remove("hidden");
     } catch (err) {
       showToast("Gagal membuka kamera: " + err.message);
@@ -759,24 +759,22 @@
     $("btnEnrollSwitchCam").addEventListener("click", () => {
       const cam = state.enrollCam;
       cam.facingMode = cam.facingMode === "user" ? "environment" : "user";
-      cam.mirrorPreview = cam.facingMode === "user";
-      cam.flipCapture = false;
+      cam.mirror = cam.facingMode === "user";
       openCamera($("enrollVideo"), $("enrollCameraBox"), "enrollStream", "enrollCam");
       showToast(cam.facingMode === "user" ? "Kamera Depan aktif" : "Kamera Belakang aktif");
     });
     $("btnEnrollFlipCam").addEventListener("click", () => {
       const cam = state.enrollCam;
-      cam.mirrorPreview = !cam.mirrorPreview;
-      cam.flipCapture = !cam.flipCapture;
-      $("enrollVideo").classList.toggle("mirrored", cam.mirrorPreview);
-      showToast(cam.mirrorPreview ? "Tampilan kamera: cermin" : "Tampilan kamera: normal");
+      cam.mirror = !cam.mirror;
+      $("enrollVideo").classList.toggle("mirrored", cam.mirror);
+      showToast(cam.mirror ? "Kamera dibalik (cermin)" : "Kamera normal");
     });
     $("btnEnrollCloseCam").addEventListener("click", () => {
       stopStream("enrollStream");
       $("enrollCameraBox").classList.add("hidden");
     });
     $("btnEnrollCapture").addEventListener("click", async () => {
-      const blob = await captureVideoToBlob($("enrollVideo"), state.enrollCam.flipCapture);
+      const blob = await captureVideoToBlob($("enrollVideo"), state.enrollCam.mirror);
       stopStream("enrollStream");
       $("enrollCameraBox").classList.add("hidden");
       if (blob) processEnrollBlob(blob);
@@ -822,24 +820,22 @@
     $("btnSwitchCamera").addEventListener("click", () => {
       const cam = state.composerCam;
       cam.facingMode = cam.facingMode === "user" ? "environment" : "user";
-      cam.mirrorPreview = cam.facingMode === "user";
-      cam.flipCapture = false;
+      cam.mirror = cam.facingMode === "user";
       openCamera($("cameraVideo"), $("cameraBox"), "composerStream", "composerCam");
       showToast(cam.facingMode === "user" ? "Kamera Depan aktif" : "Kamera Belakang aktif");
     });
     $("btnFlipCamera").addEventListener("click", () => {
       const cam = state.composerCam;
-      cam.mirrorPreview = !cam.mirrorPreview;
-      cam.flipCapture = !cam.flipCapture;
-      $("cameraVideo").classList.toggle("mirrored", cam.mirrorPreview);
-      showToast(cam.mirrorPreview ? "Tampilan kamera: cermin" : "Tampilan kamera: normal");
+      cam.mirror = !cam.mirror;
+      $("cameraVideo").classList.toggle("mirrored", cam.mirror);
+      showToast(cam.mirror ? "Kamera dibalik (cermin)" : "Kamera normal");
     });
     $("btnCloseCamera").addEventListener("click", () => {
       stopStream("composerStream");
       $("cameraBox").classList.add("hidden");
     });
     $("btnCapturePhoto").addEventListener("click", async () => {
-      const blob = await captureVideoToBlob($("cameraVideo"), state.composerCam.flipCapture);
+      const blob = await captureVideoToBlob($("cameraVideo"), state.composerCam.mirror);
       stopStream("composerStream");
       $("cameraBox").classList.add("hidden");
       if (blob) processComposerBlob(blob);
