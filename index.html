@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoveStreak — Couple Photo Streak &amp; Face AI</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar (shown when logged in) -->
+    <header id="topbar" class="topbar hidden">
+      <div class="brand">
+        <span class="brand-flame">🔥</span>
+        <div>
+          <div>LoveStreak</div>
+          <div style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted);">
+            Exclusive 1-to-1 Couple Streak &amp; Face AI
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="user-pill">
+          <span id="topAvatar" class="avatar-dot">?</span>
+          <span id="topUserName">-</span>
+        </div>
+        <button id="btnOpenFaceModal" class="btn btn-ghost btn-sm" type="button">
+          🎭 Wajah Saya
+        </button>
+        <button id="btnToggleDemo" class="btn btn-ghost btn-sm hidden" type="button">
+          ⏱️ Simulasi Hari
+        </button>
+        <button id="btnLogout" class="btn btn-danger-ghost btn-sm" type="button">
+          Keluar
+        </button>
+      </div>
+    </header>
+
+    <!-- SETUP CONFIG VIEW (shown if config.js still has placeholder values) -->
+    <section id="setupView" class="auth-wrapper hidden" style="max-width: 600px;">
+      <div class="auth-hero">
+        <div class="brand-flame" style="width: 56px; height: 56px; margin: 0 auto 10px; font-size: 1.7rem;">⚙️</div>
+        <h1>Hubungkan Supabase</h1>
+        <p>Masukkan <strong>Project URL</strong> dan <strong>Anon Key</strong> dari Supabase agar LoveStreak aktif 24 jam di GitHub Pages.</p>
+      </div>
+
+      <div class="card">
+        <div class="alert alert-info">
+          <strong>Cara cepat:</strong> Buka <code style="color:#fff;">config.js</code> di GitHub lalu isi <code style="color:#fff;">SUPABASE_URL</code> dan <code style="color:#fff;">SUPABASE_ANON_KEY</code>. Atau kamu bisa tes langsung di browser ini lewat form di bawah:
+        </div>
+        <div id="setupAlert" class="alert alert-error hidden"></div>
+        <form id="setupConfigForm">
+          <div class="field">
+            <label for="cfgUrl">Supabase Project URL</label>
+            <input id="cfgUrl" class="input" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co" required />
+          </div>
+          <div class="field">
+            <label for="cfgKey">Supabase Anon Public Key</label>
+            <input id="cfgKey" class="input" type="text" placeholder="eyJhbGciOi..." required />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" type="submit">Simpan &amp; Jalankan di Browser Ini</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- AUTH VIEW -->
+    <section id="authView" class="auth-wrapper hidden">
+      <div class="auth-hero">
+        <div class="brand-flame" style="width: 56px; height: 56px; margin: 0 auto 10px; font-size: 1.7rem;">🔥</div>
+        <h1>LoveStreak</h1>
+        <p>Kirim foto harian berdua pasanganmu, jaga nyala api streak, dan biarkan AI mengenali foto berdua secara otomatis.</p>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button id="tabLogin" class="tab-btn active" type="button">Masuk</button>
+          <button id="tabRegister" class="tab-btn" type="button">Daftar Akun</button>
+        </div>
+
+        <div id="authAlert" class="alert alert-error hidden"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm">
+          <div class="field">
+            <label for="loginUsername">Username</label>
+            <input id="loginUsername" class="input" type="text" placeholder="contoh: reza" required />
+          </div>
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" class="input" type="password" placeholder="••••••" required />
+          </div>
+          <button id="btnLoginSubmit" class="btn btn-primary" style="width: 100%;" type="submit">Masuk ke Akun</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="hidden">
+          <div class="field">
+            <label for="regDisplayName">Nama Tampilan</label>
+            <input id="regDisplayName" class="input" type="text" placeholder="contoh: Reza Pratama" required />
+          </div>
+          <div class="field">
+            <label for="regUsername">Username (unik, huruf kecil/angka)</label>
+            <input id="regUsername" class="input" type="text" placeholder="contoh: reza" required />
+          </div>
+          <div class="field">
+            <label for="regPassword">Password</label>
+            <input id="regPassword" class="input" type="password" placeholder="Minimal 6 karakter" required />
+          </div>
+          <button id="btnRegSubmit" class="btn btn-primary" style="width: 100%;" type="submit">Buat Akun Baru</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PAIRING VIEW (Exclusive 1-to-1) -->
+    <section id="pairingView" class="hidden">
+      <div id="faceEnrollBanner" class="alert alert-warning hidden" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <span>⚠️ Kamu belum mendaftarkan <strong>Wajah Referensi</strong>. Daftarkan 1 foto wajahmu agar AI bisa mengenali foto sendiri &amp; foto berdua pasangan!</span>
+        <button id="btnBannerEnroll" class="btn btn-gold btn-sm" type="button">Daftarkan Wajah Sekarang</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 style="margin-top: 0;">💑 Hubungkan Akun Pasangan</h2>
+          <p style="color: var(--text-muted); font-size: 0.92rem;">
+            Mode khusus pacaran: <strong>1 akun hanya bisa berpasangan dengan 1 orang (eksklusif 2 orang)</strong>. Bagikan kode undanganmu atau masukkan username/kode pasanganmu.
+          </p>
+
+          <div class="invite-code-box">
+            <div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Kode Pasangan Kamu</div>
+              <div id="myInviteCode" class="invite-code-text">LOVE-------</div>
+            </div>
+            <button id="btnCopyInvite" class="btn btn-ghost btn-sm" type="button">Salin Kode</button>
+          </div>
+
+          <div id="pairAlert" class="alert hidden"></div>
+
+          <form id="pairRequestForm">
+            <div class="field">
+              <label for="pairIdentifier">Username atau Kode Pasangan Target</label>
+              <input id="pairIdentifier" class="input" type="text" placeholder="contoh: dina atau LOVE-ABC123" required />
+            </div>
+            <button class="btn btn-primary" style="width: 100%;" type="submit">Kirim Undangan Pasangan</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 style="margin-top: 0;">📩 Status Undangan</h2>
+          <div style="margin-bottom: 18px;">
+            <h4 style="margin: 0 0 6px; color: var(--text-muted);">Undangan Masuk</h4>
+            <div id="incomingRequestsList"></div>
+          </div>
+          <div>
+            <h4 style="margin: 0 0 6px; color: var(--text-muted);">Undangan Terkirim</h4>
+            <div id="outgoingRequestsList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COUPLE DASHBOARD VIEW -->
+    <section id="dashboardView" class="hidden">
+      <!-- Demo Time Shift Bar -->
+      <div id="demoBar" class="demo-bar hidden">
+        <div>
+          <strong>⏱️ Simulasi Waktu Streak (Mode Uji Coba)</strong>
+          <div style="font-size: 0.84rem; color: var(--text-muted);">
+            Tanggal efektif saat ini: <span id="demoEffectiveDate" style="color: var(--gold); font-weight: 700;">-</span>
+            (Offset: <span id="demoOffsetVal">0</span> hari)
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="window.AppActions.shiftDay(1)">+1 Hari (Besok)</button>
+          <button class="btn btn-danger-ghost btn-sm" type="button" onclick="window.AppActions.shiftDay(2)">+2 Hari (Tes Streak Hangus)</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="window.AppActions.resetDay()">Reset Hari Ini</button>
+        </div>
+      </div>
+
+      <div id="partnerFaceWarning" class="alert alert-warning hidden">
+        ⚠️ Pasanganmu (<strong id="warnPartnerName">Pasangan</strong>) belum mendaftarkan foto wajah referensi. Minta ia login dan menekan tombol <strong>🎭 Wajah Saya</strong> agar AI bisa memverifikasi foto berdua kalian.
+      </div>
+      <div id="meFaceWarning" class="alert alert-warning hidden" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <span>⚠️ Kamu belum mendaftarkan foto wajah referensi.</span>
+        <button id="btnDashEnroll" class="btn btn-gold btn-sm" type="button">Daftarkan Wajah</button>
+      </div>
+
+      <!-- Streak Hero Card -->
+      <div class="card streak-hero">
+        <div class="streak-top">
+          <div class="streak-counter-wrap">
+            <div id="flameOrb" class="flame-orb">🔥</div>
+            <div>
+              <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;">
+                <span id="streakNumber" class="streak-number">0</span>
+                <span style="font-size:1.15rem; font-weight:700;">Hari Streak</span>
+              </div>
+              <div id="streakStatusText" class="streak-meta">-</div>
+              <div class="streak-meta">
+                Rekor terpanjang: <strong id="longestStreak">0</strong> hari ·
+                Sisa waktu hari ini: <strong id="countdownTimer" style="color:var(--gold);">--:--:--</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="couple-pair-badge">
+            <div class="avatar-pair">
+              <div id="pairAvatarMe" class="avatar-circle">A</div>
+              <div id="pairAvatarPartner" class="avatar-circle">B</div>
+            </div>
+            <div>
+              <div style="font-weight: 700; font-size: 0.95rem;">
+                <span id="pairNameMe">Kamu</span> &amp; <span id="pairNamePartner">Pasangan</span>
+              </div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Pasangan Eksklusif (2 Orang)</div>
+            </div>
+            <button id="btnUnpair" class="btn btn-danger-ghost btn-sm" type="button" title="Akhiri status pasangan">Putus</button>
+          </div>
+        </div>
+
+        <div class="checklist-row">
+          <div id="slotMe" class="check-slot">
+            <div>
+              <div style="font-weight: 700;" id="slotMeTitle">Kamu</div>
+              <div id="slotMeSub" style="font-size: 0.8rem; color: var(--text-muted);">Belum kirim foto hari ini</div>
+            </div>
+            <span id="slotMeIcon" style="font-size: 1.25rem;">⏳</span>
+          </div>
+          <div id="slotPartner" class="check-slot">
+            <div>
+              <div style="font-weight: 700;" id="slotPartnerTitle">Pasangan</div>
+              <div id="slotPartnerSub" style="font-size: 0.8rem; color: var(--text-muted);">Belum kirim foto hari ini</div>
+            </div>
+            <span id="slotPartnerIcon" style="font-size: 1.25rem;">⏳</span>
+          </div>
+        </div>
+
+        <div id="historyStrip" class="history-strip"></div>
+      </div>
+
+      <!-- Upload Composer + Account-Scoped Gallery -->
+      <div class="dashboard-grid">
+        <div class="card">
+          <h3 style="margin-top: 0;">📸 Kirim Foto Streak</h3>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px;">
+            Foto <strong>sendiri</strong> mengisi progresmu. Jika 1 akun mengirim foto <strong>berdua pasangan</strong>, streak hari ini langsung hidup untuk kalian berdua!
+          </p>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <label class="btn btn-ghost btn-sm" for="photoFileInput" style="cursor:pointer;">
+              🖼️ Pilih File Foto
+            </label>
+            <input id="photoFileInput" type="file" accept="image/*" class="hidden" />
+            <button id="btnToggleCamera" class="btn btn-ghost btn-sm" type="button">
+              📷 Buka Kamera
+            </button>
+          </div>
+
+          <div id="cameraBox" class="hidden">
+            <div class="preview-stage">
+              <video id="cameraVideo" autoplay playsinline muted></video>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button id="btnCapturePhoto" class="btn btn-primary btn-sm" style="flex:1;" type="button">Ambil Foto</button>
+              <button id="btnCloseCamera" class="btn btn-ghost btn-sm" type="button">Tutup</button>
+            </div>
+          </div>
+
+          <div id="photoPreviewWrap" class="preview-stage hidden">
+            <div class="media-frame">
+              <img id="photoPreviewImg" alt="Preview foto streak" />
+              <canvas id="photoPreviewCanvas" class="overlay-canvas"></canvas>
+            </div>
+          </div>
+
+          <div id="aiScanStatus" class="alert alert-info hidden"></div>
+
+          <div class="field">
+            <label for="photoCaption">Caption (opsional)</label>
+            <input id="photoCaption" class="input" type="text" maxlength="240" placeholder="Ceritain momen kalian hari ini..." />
+          </div>
+
+          <button id="btnSendPhoto" class="btn btn-primary" style="width:100%;" type="button" disabled>
+            🔥 Kirim Foto Streak
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="gallery-header">
+            <div>
+              <h3 style="margin: 0;">🖼️ Galeri Streak Akun Kalian</h3>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">
+                Foto tersimpan privat khusus akun kamu &amp; pasanganmu
+              </div>
+            </div>
+            <div class="filter-pills">
+              <button class="pill-btn active" data-filter="all" type="button">Semua</button>
+              <button class="pill-btn" data-filter="couple" type="button">Berdua 💑</button>
+              <button class="pill-btn" data-filter="mine" type="button">Foto Saya</button>
+              <button class="pill-btn" data-filter="partner" type="button">Pasangan</button>
+            </div>
+          </div>
+
+          <div id="galleryEmpty" class="alert alert-info hidden">
+            Belum ada foto streak. Yuk kirim foto pertama kalian hari ini!
+          </div>
+          <div id="photoGallery" class="photo-grid"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FACE ENROLLMENT MODAL -->
+  <div id="faceModal" class="modal-backdrop hidden">
+    <div class="card modal-card">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <h3 style="margin:0;">🎭 Daftarkan Wajah Referensi</h3>
+        <button id="btnCloseFaceModal" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+      <p style="font-size: 0.86rem; color: var(--text-muted);">
+        Gunakan 1 foto wajahmu sendiri yang jelas dan menghadap kamera. Data ini dipakai AI untuk membedakan foto sendiri dan foto berdua pasangan.
+      </p>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <label class="btn btn-ghost btn-sm" for="enrollFileInput" style="cursor:pointer;">
+          🖼️ Pilih Foto Wajah
+        </label>
+        <input id="enrollFileInput" type="file" accept="image/*" class="hidden" />
+        <button id="btnEnrollCamera" class="btn btn-ghost btn-sm" type="button">
+          📷 Pakai Kamera
+        </button>
+      </div>
+
+      <div id="enrollCameraBox" class="hidden">
+        <div class="preview-stage">
+          <video id="enrollVideo" autoplay playsinline muted></video>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnEnrollCapture" class="btn btn-primary btn-sm" style="flex:1;" type="button">Ambil Foto Wajah</button>
+          <button id="btnEnrollCloseCam" class="btn btn-ghost btn-sm" type="button">Tutup</button>
+        </div>
+      </div>
+
+      <div id="enrollPreviewWrap" class="preview-stage hidden">
+        <div class="media-frame">
+          <img id="enrollPreviewImg" alt="Preview wajah referensi" />
+          <canvas id="enrollPreviewCanvas" class="overlay-canvas"></canvas>
+        </div>
+      </div>
+
+      <div id="enrollStatus" class="alert alert-info hidden"></div>
+
+      <button id="btnSaveFace" class="btn btn-gold" style="width:100%;" type="button" disabled>
+        Simpan Wajah Referensi
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+  <script src="./config.js"></script>
+  <script src="./js/faceEngine.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
