@@ -15,6 +15,8 @@
     enrollDescriptor: null,
     composerStream: null,
     enrollStream: null,
+    composerCam: { facingMode: "user", mirrorPreview: true, flipCapture: false },
+    enrollCam: { facingMode: "user", mirrorPreview: true, flipCapture: false },
     demoVisible: false,
   };
 
@@ -117,31 +119,37 @@
     }
   }
 
-  async function openCamera(videoEl, boxEl, streamKey) {
+  async function openCamera(videoEl, boxEl, streamKey, camKey) {
     stopStream(streamKey);
     if (!navigator.mediaDevices?.getUserMedia) {
       showToast("Browser tidak mendukung akses kamera.");
       return;
     }
+    const cam = state[camKey];
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: cam.facingMode }, width: { ideal: 960 }, height: { ideal: 720 } },
         audio: false,
       });
       state[streamKey] = stream;
       videoEl.srcObject = stream;
+      videoEl.classList.toggle("mirrored", cam.mirrorPreview);
       boxEl.classList.remove("hidden");
     } catch (err) {
       showToast("Gagal membuka kamera: " + err.message);
     }
   }
 
-  function captureVideoToBlob(videoEl) {
+  function captureVideoToBlob(videoEl, flipHorizontal = false) {
     return new Promise((resolve) => {
       const canvas = document.createElement("canvas");
       canvas.width = videoEl.videoWidth || 640;
       canvas.height = videoEl.videoHeight || 480;
       const ctx = canvas.getContext("2d");
+      if (flipHorizontal) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
       ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92);
     });
@@ -746,14 +754,29 @@
     });
 
     $("btnEnrollCamera").addEventListener("click", () => {
-      openCamera($("enrollVideo"), $("enrollCameraBox"), "enrollStream");
+      openCamera($("enrollVideo"), $("enrollCameraBox"), "enrollStream", "enrollCam");
+    });
+    $("btnEnrollSwitchCam").addEventListener("click", () => {
+      const cam = state.enrollCam;
+      cam.facingMode = cam.facingMode === "user" ? "environment" : "user";
+      cam.mirrorPreview = cam.facingMode === "user";
+      cam.flipCapture = false;
+      openCamera($("enrollVideo"), $("enrollCameraBox"), "enrollStream", "enrollCam");
+      showToast(cam.facingMode === "user" ? "Kamera Depan aktif" : "Kamera Belakang aktif");
+    });
+    $("btnEnrollFlipCam").addEventListener("click", () => {
+      const cam = state.enrollCam;
+      cam.mirrorPreview = !cam.mirrorPreview;
+      cam.flipCapture = !cam.flipCapture;
+      $("enrollVideo").classList.toggle("mirrored", cam.mirrorPreview);
+      showToast(cam.mirrorPreview ? "Tampilan kamera: cermin" : "Tampilan kamera: normal");
     });
     $("btnEnrollCloseCam").addEventListener("click", () => {
       stopStream("enrollStream");
       $("enrollCameraBox").classList.add("hidden");
     });
     $("btnEnrollCapture").addEventListener("click", async () => {
-      const blob = await captureVideoToBlob($("enrollVideo"));
+      const blob = await captureVideoToBlob($("enrollVideo"), state.enrollCam.flipCapture);
       stopStream("enrollStream");
       $("enrollCameraBox").classList.add("hidden");
       if (blob) processEnrollBlob(blob);
@@ -794,14 +817,29 @@
     });
 
     $("btnToggleCamera").addEventListener("click", () => {
-      openCamera($("cameraVideo"), $("cameraBox"), "composerStream");
+      openCamera($("cameraVideo"), $("cameraBox"), "composerStream", "composerCam");
+    });
+    $("btnSwitchCamera").addEventListener("click", () => {
+      const cam = state.composerCam;
+      cam.facingMode = cam.facingMode === "user" ? "environment" : "user";
+      cam.mirrorPreview = cam.facingMode === "user";
+      cam.flipCapture = false;
+      openCamera($("cameraVideo"), $("cameraBox"), "composerStream", "composerCam");
+      showToast(cam.facingMode === "user" ? "Kamera Depan aktif" : "Kamera Belakang aktif");
+    });
+    $("btnFlipCamera").addEventListener("click", () => {
+      const cam = state.composerCam;
+      cam.mirrorPreview = !cam.mirrorPreview;
+      cam.flipCapture = !cam.flipCapture;
+      $("cameraVideo").classList.toggle("mirrored", cam.mirrorPreview);
+      showToast(cam.mirrorPreview ? "Tampilan kamera: cermin" : "Tampilan kamera: normal");
     });
     $("btnCloseCamera").addEventListener("click", () => {
       stopStream("composerStream");
       $("cameraBox").classList.add("hidden");
     });
     $("btnCapturePhoto").addEventListener("click", async () => {
-      const blob = await captureVideoToBlob($("cameraVideo"));
+      const blob = await captureVideoToBlob($("cameraVideo"), state.composerCam.flipCapture);
       stopStream("composerStream");
       $("cameraBox").classList.add("hidden");
       if (blob) processComposerBlob(blob);

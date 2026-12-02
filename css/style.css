@@ -533,6 +533,10 @@ body {
   height: auto;
 }
 
+.preview-stage video.mirrored {
+  transform: scaleX(-1);
+}
+
 .overlay-canvas {
   position: absolute;
   inset: 0;

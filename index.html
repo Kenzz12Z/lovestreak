@@ -260,8 +260,10 @@
             <div class="preview-stage">
               <video id="cameraVideo" autoplay playsinline muted></video>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnCapturePhoto" class="btn btn-primary btn-sm" style="flex:1;" type="button">Ambil Foto</button>
+              <button id="btnSwitchCamera" class="btn btn-ghost btn-sm" type="button" title="Ganti kamera depan/belakang">🔄 Ganti Kamera</button>
+              <button id="btnFlipCamera" class="btn btn-ghost btn-sm" type="button" title="Balik arah cermin">🪞 Balik</button>
               <button id="btnCloseCamera" class="btn btn-ghost btn-sm" type="button">Tutup</button>
             </div>
           </div>
@@ -335,8 +337,10 @@
         <div class="preview-stage">
           <video id="enrollVideo" autoplay playsinline muted></video>
         </div>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="btnEnrollCapture" class="btn btn-primary btn-sm" style="flex:1;" type="button">Ambil Foto Wajah</button>
+          <button id="btnEnrollSwitchCam" class="btn btn-ghost btn-sm" type="button" title="Ganti kamera depan/belakang">🔄 Ganti Kamera</button>
+          <button id="btnEnrollFlipCam" class="btn btn-ghost btn-sm" type="button" title="Balik arah cermin">🪞 Balik</button>
           <button id="btnEnrollCloseCam" class="btn btn-ghost btn-sm" type="button">Tutup</button>
         </div>
       </div>
