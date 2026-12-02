@@ -17,7 +17,14 @@
     enrollStream: null,
     composerCam: { facingMode: "user", mirror: true },
     enrollCam: { facingMode: "user", mirror: true },
+    regOpenedAt: Date.now(),
+    regCaptchaExpected: 0,
   };
+
+  const REG_HISTORY_KEY = "lovestreak_reg_history";
+  const REG_COOLDOWN_MS = 60 * 1000;
+  const REG_DAILY_LIMIT = 3;
+  const REG_WINDOW_MS = 24 * 60 * 60 * 1000;
 
   const $ = (id) => document.getElementById(id);
 
@@ -56,6 +63,53 @@
     el.className = `alert alert-${type}`;
     el.textContent = msg;
     el.classList.remove("hidden");
+  }
+
+  function refreshRegCaptcha() {
+    const a = 2 + Math.floor(Math.random() * 8);
+    const b = 1 + Math.floor(Math.random() * 9);
+    state.regCaptchaExpected = a + b;
+    const qEl = $("regCaptchaQuestion");
+    const aEl = $("regCaptchaAnswer");
+    if (qEl) qEl.textContent = `Berapa hasil ${a} + ${b} ?`;
+    if (aEl) aEl.value = "";
+  }
+
+  function getRegHistory() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(REG_HISTORY_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      const cutoff = Date.now() - REG_WINDOW_MS;
+      return raw.filter((ts) => typeof ts === "number" && ts > cutoff);
+    } catch {
+      return [];
+    }
+  }
+
+  function checkDeviceRegCooldown() {
+    const history = getRegHistory();
+    if (history.length >= REG_DAILY_LIMIT) {
+      return `Batas maksimal ${REG_DAILY_LIMIT} akun per hari dari perangkat ini tercapai. Coba lagi besok.`;
+    }
+    const lastTs = history[history.length - 1];
+    if (lastTs) {
+      const remainingMs = REG_COOLDOWN_MS - (Date.now() - lastTs);
+      if (remainingMs > 0) {
+        const secs = Math.ceil(remainingMs / 1000);
+        return `Tunggu ${secs} detik lagi sebelum membuat akun baru dari perangkat ini.`;
+      }
+    }
+    return null;
+  }
+
+  function recordDeviceRegistration() {
+    const history = getRegHistory();
+    history.push(Date.now());
+    try {
+      localStorage.setItem(REG_HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      // ignore storage errors
+    }
   }
 
   function getConfig() {
@@ -648,6 +702,12 @@
       $("registerForm").classList.remove("hidden");
       $("loginForm").classList.add("hidden");
       showAlert($("authAlert"), "");
+      state.regOpenedAt = Date.now();
+      refreshRegCaptcha();
+    });
+
+    $("btnRefreshCaptcha").addEventListener("click", () => {
+      refreshRegCaptcha();
     });
 
     $("loginForm").addEventListener("submit", async (e) => {
@@ -676,15 +736,34 @@
       e.preventDefault();
       $("btnRegSubmit").disabled = true;
       try {
+        if ($("regHoneypot").value.trim() !== "") {
+          throw new Error("Pendaftaran ditolak oleh sistem anti-bot.");
+        }
+        if (Date.now() - state.regOpenedAt < 2000) {
+          throw new Error("Terlalu cepat. Pastikan kamu bukan bot dan coba lagi.");
+        }
+
+        const rawAns = $("regCaptchaAnswer").value.trim();
+        const parsedAns = Number(rawAns);
+        if (rawAns === "" || !Number.isFinite(parsedAns) || parsedAns !== state.regCaptchaExpected) {
+          refreshRegCaptcha();
+          throw new Error("Jawaban verifikasi manusia salah. Silakan hitung ulang soal baru.");
+        }
+
+        const cooldownMsg = checkDeviceRegCooldown();
+        if (cooldownMsg) {
+          throw new Error(cooldownMsg);
+        }
+
         const displayName = $("regDisplayName").value.trim();
         const username = $("regUsername").value.trim().toLowerCase();
         const password = $("regPassword").value;
 
-        if (!/^[a-z0-9_]{3,}$/.test(username)) {
-          throw new Error("Username minimal 3 karakter (hanya huruf kecil, angka, atau garis bawah).");
+        if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+          throw new Error("Username harus 3–24 karakter (hanya huruf kecil, angka, atau garis bawah).");
         }
-        if (displayName.length < 2) {
-          throw new Error("Nama tampilan minimal 2 karakter.");
+        if (displayName.length < 2 || displayName.length > 40) {
+          throw new Error("Nama tampilan harus 2–40 karakter.");
         }
         if (password.length < 6) {
           throw new Error("Password minimal 6 karakter.");
@@ -698,6 +777,9 @@
           if (error.message?.toLowerCase().includes("already")) {
             throw new Error("Username sudah terdaftar. Silakan login atau pilih username lain.");
           }
+          if (error.message?.toLowerCase().includes("rate limit")) {
+            throw new Error("Terlalu banyak percobaan daftar. Tunggu beberapa menit lalu coba lagi.");
+          }
           throw new Error(error.message);
         }
         if (!data.session) {
@@ -706,11 +788,18 @@
           );
         }
 
-        await rpc("register_profile", {
-          p_username: username,
-          p_display_name: displayName,
-        });
+        try {
+          await rpc("register_profile", {
+            p_username: username,
+            p_display_name: displayName,
+          });
+        } catch (profileErr) {
+          await state.supabase.auth.signOut().catch(() => {});
+          throw profileErr;
+        }
 
+        recordDeviceRegistration();
+        $("regCaptchaAnswer").value = "";
         showAlert($("authAlert"), "");
         await refreshApp();
         openFaceModal();
@@ -988,6 +1077,7 @@
   };
 
   initEvents();
+  refreshRegCaptcha();
   try {
     state.supabase = initSupabaseClient();
     refreshApp().catch((err) => showToast(err.message));

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LoveStreak — Couple Photo Streak &amp; Face AI</title>
-  <link rel="stylesheet" href="./css/style.css?v=3" />
+  <link rel="stylesheet" href="./css/style.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -98,11 +98,22 @@
           </div>
           <div class="field">
             <label for="regUsername">Username (unik, huruf kecil/angka)</label>
-            <input id="regUsername" class="input" type="text" placeholder="contoh: reza" required />
+            <input id="regUsername" class="input" type="text" maxlength="24" placeholder="contoh: reza" required />
           </div>
           <div class="field">
             <label for="regPassword">Password</label>
             <input id="regPassword" class="input" type="password" placeholder="Minimal 6 karakter" required />
+          </div>
+          <div style="position:absolute; left:-9999px; opacity:0; width:1px; height:1px; overflow:hidden;" aria-hidden="true">
+            <label for="regHoneypot">Website</label>
+            <input id="regHoneypot" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="regCaptchaAnswer">Verifikasi Manusia: <strong id="regCaptchaQuestion" style="color:var(--gold);">Berapa hasil 2 + 3 ?</strong></label>
+            <div style="display:flex; gap:8px;">
+              <input id="regCaptchaAnswer" class="input" type="number" inputmode="numeric" placeholder="Tulis angka jawaban" required />
+              <button id="btnRefreshCaptcha" class="btn btn-ghost btn-sm" type="button" title="Ganti soal">🔄</button>
+            </div>
           </div>
           <button id="btnRegSubmit" class="btn btn-primary" style="width: 100%;" type="submit">Buat Akun Baru</button>
         </form>
@@ -347,8 +358,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-  <script src="./config.js?v=3"></script>
-  <script src="./js/faceEngine.js?v=3"></script>
-  <script src="./js/app.js?v=3"></script>
+  <script src="./config.js?v=4"></script>
+  <script src="./js/faceEngine.js?v=4"></script>
+  <script src="./js/app.js?v=4"></script>
 </body>
 </html>
