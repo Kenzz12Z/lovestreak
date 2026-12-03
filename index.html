@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LoveStreak — Couple Photo Streak &amp; Face AI</title>
-  <link rel="stylesheet" href="./css/style.css?v=4" />
+  <link rel="stylesheet" href="./css/style.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -212,6 +212,19 @@
           </div>
         </div>
 
+        <div class="anniversary-bar">
+          <div class="anniversary-row">
+            <div id="anniversaryText" style="font-size: 0.9rem;">📅 Tanggal jadian belum diatur</div>
+            <button id="btnEditAnniversary" class="btn btn-ghost btn-sm" type="button">📅 Atur Tanggal Jadian</button>
+          </div>
+          <form id="anniversaryEditForm" class="anniversary-edit hidden">
+            <input id="anniversaryInput" class="input" type="date" style="width:auto; flex:1; min-width:160px; padding:7px 10px;" />
+            <button id="btnSaveAnniversary" class="btn btn-primary btn-sm" type="submit">Simpan</button>
+            <button id="btnClearAnniversary" class="btn btn-danger-ghost btn-sm hidden" type="button">Hapus</button>
+            <button id="btnCancelAnniversary" class="btn btn-ghost btn-sm" type="button">Batal</button>
+          </form>
+        </div>
+
         <div class="checklist-row">
           <div id="slotMe" class="check-slot">
             <div>
@@ -339,11 +352,32 @@
         </div>
       </div>
 
+      <div id="enrollCropWrap" class="crop-wrap hidden">
+        <div class="crop-stage">
+          <canvas id="enrollCropCanvas" width="280" height="280"></canvas>
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); text-align: center;">
+          Geser foto agar wajahmu berada di tengah lingkaran, lalu atur zoom.
+        </div>
+        <div class="crop-zoom-row">
+          <span>Zoom</span>
+          <input id="enrollCropZoom" type="range" min="1" max="3" step="0.02" value="1" />
+          <span id="enrollCropZoomLabel" style="min-width: 40px; text-align: right;">100%</span>
+        </div>
+        <div style="display:flex; gap:8px; width:100%; max-width:280px;">
+          <button id="btnApplyCrop" class="btn btn-primary btn-sm" style="flex:1;" type="button">✂️ Pakai Area Ini</button>
+          <button id="btnResetCrop" class="btn btn-ghost btn-sm" type="button">Reset</button>
+        </div>
+      </div>
+
       <div id="enrollPreviewWrap" class="preview-stage hidden">
         <div class="media-frame">
           <img id="enrollPreviewImg" alt="Preview wajah referensi" />
           <canvas id="enrollPreviewCanvas" class="overlay-canvas"></canvas>
         </div>
+      </div>
+      <div style="text-align: center; margin-bottom: 10px;">
+        <button id="btnRecropFace" class="btn btn-ghost btn-sm hidden" type="button">✂️ Crop Ulang Foto</button>
       </div>
 
       <div id="enrollStatus" class="alert alert-info hidden"></div>
@@ -358,8 +392,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-  <script src="./config.js?v=4"></script>
-  <script src="./js/faceEngine.js?v=4"></script>
-  <script src="./js/app.js?v=4"></script>
+  <script src="./config.js?v=6"></script>
+  <script src="./js/faceEngine.js?v=6"></script>
+  <script src="./js/app.js?v=6"></script>
 </body>
 </html>

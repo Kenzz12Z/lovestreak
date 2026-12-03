@@ -19,7 +19,16 @@
     enrollCam: { facingMode: "user", mirror: true },
     regOpenedAt: Date.now(),
     regCaptchaExpected: 0,
+    cropImg: null,
+    cropZoom: 1,
+    cropPanX: 0,
+    cropPanY: 0,
+    cropDragging: false,
+    cropDragStartX: 0,
+    cropDragStartY: 0,
   };
+
+  const CROP_SIZE = 280;
 
   const REG_HISTORY_KEY = "lovestreak_reg_history";
   const REG_COOLDOWN_MS = 60 * 1000;
@@ -231,6 +240,22 @@
     $("dashboardView").classList.add("hidden");
   }
 
+  function formatAnniversarySummary(annivIso, todayIso) {
+    if (!annivIso) {
+      return "📅 Tanggal jadian belum diatur";
+    }
+    const [ay, am, ad] = annivIso.split("-").map(Number);
+    const [ty, tm, td] = (todayIso || new Date().toISOString().slice(0, 10)).split("-").map(Number);
+    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const dateLabel = `${ad} ${months[(am || 1) - 1]} ${ay}`;
+
+    const startUtc = Date.UTC(ay, (am || 1) - 1, ad);
+    const todayUtc = Date.UTC(ty, (tm || 1) - 1, td);
+    const diffDays = Math.max(0, Math.floor((todayUtc - startUtc) / 86400000));
+    const dayCountLabel = diffDays === 0 ? "Hari ke-1 jadian 💖" : `${diffDays + 1} hari bersama 💖`;
+    return `💑 Jadian sejak <strong>${escapeHtml(dateLabel)}</strong> · <span style="color:var(--gold); font-weight:700;">${dayCountLabel}</span>`;
+  }
+
   // ------------------------------------------------------------------
   // Navigation & State Sync
   // ------------------------------------------------------------------
@@ -393,6 +418,13 @@
     setAvatar($("pairAvatarPartner"), partner);
     $("pairNameMe").textContent = state.user.display_name;
     $("pairNamePartner").textContent = partner.display_name;
+
+    $("anniversaryText").innerHTML = formatAnniversarySummary(c.anniversary_date, c.effective_today);
+    $("btnEditAnniversary").textContent = c.anniversary_date ? "✏️ Ubah" : "📅 Atur Tanggal Jadian";
+    $("anniversaryInput").max = c.effective_today || "";
+    $("anniversaryInput").value = c.anniversary_date || "";
+    $("btnClearAnniversary").classList.toggle("hidden", !c.anniversary_date);
+    $("anniversaryEditForm").classList.add("hidden");
 
     const slotMe = $("slotMe");
     const slotPartner = $("slotPartner");
@@ -615,13 +647,111 @@
   }
 
   // ------------------------------------------------------------------
-  // Face Enrollment Modal
+  // Face Enrollment Modal & Interactive 1:1 Cropper
   // ------------------------------------------------------------------
+  function getCropMetrics() {
+    const img = state.cropImg;
+    if (!img) return null;
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    const baseScale = Math.max(CROP_SIZE / natW, CROP_SIZE / natH);
+    const effScale = baseScale * state.cropZoom;
+    const drawW = natW * effScale;
+    const drawH = natH * effScale;
+    const maxPanX = Math.max(0, (drawW - CROP_SIZE) / 2);
+    const maxPanY = Math.max(0, (drawH - CROP_SIZE) / 2);
+    state.cropPanX = Math.max(-maxPanX, Math.min(maxPanX, state.cropPanX));
+    state.cropPanY = Math.max(-maxPanY, Math.min(maxPanY, state.cropPanY));
+    const dx = (CROP_SIZE - drawW) / 2 + state.cropPanX;
+    const dy = (CROP_SIZE - drawH) / 2 + state.cropPanY;
+    return { effScale, drawW, drawH, dx, dy };
+  }
+
+  function drawCropCanvas() {
+    const canvas = $("enrollCropCanvas");
+    if (!canvas || !state.cropImg) return;
+    const ctx = canvas.getContext("2d");
+    const m = getCropMetrics();
+    ctx.clearRect(0, 0, CROP_SIZE, CROP_SIZE);
+    ctx.drawImage(state.cropImg, m.dx, m.dy, m.drawW, m.drawH);
+
+    // Dimmed overlay outside centered guide circle
+    ctx.save();
+    ctx.fillStyle = "rgba(9, 6, 13, 0.5)";
+    ctx.beginPath();
+    ctx.rect(0, 0, CROP_SIZE, CROP_SIZE);
+    ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE * 0.43, 0, Math.PI * 2, true);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(251, 113, 133, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE * 0.43, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function exportCroppedFaceBlob() {
+    return new Promise((resolve, reject) => {
+      const m = getCropMetrics();
+      if (!m || !state.cropImg) {
+        reject(new Error("Belum ada foto yang dipilih."));
+        return;
+      }
+      const OUT_SIZE = 640;
+      const sx = -m.dx / m.effScale;
+      const sy = -m.dy / m.effScale;
+      const sSize = CROP_SIZE / m.effScale;
+      const out = document.createElement("canvas");
+      out.width = OUT_SIZE;
+      out.height = OUT_SIZE;
+      const ctx = out.getContext("2d");
+      ctx.drawImage(state.cropImg, sx, sy, sSize, sSize, 0, 0, OUT_SIZE, OUT_SIZE);
+      out.toBlob(
+        (blob) => {
+          if (!blob) reject(new Error("Gagal memotong gambar."));
+          else resolve(blob);
+        },
+        "image/jpeg",
+        0.9
+      );
+    });
+  }
+
+  function openCropperUI() {
+    $("enrollPreviewWrap").classList.add("hidden");
+    $("btnRecropFace").classList.add("hidden");
+    $("enrollCropWrap").classList.remove("hidden");
+    $("btnSaveFace").disabled = true;
+    state.enrollBlob = null;
+    state.enrollDescriptor = null;
+    $("enrollCropZoom").value = String(state.cropZoom);
+    $("enrollCropZoomLabel").textContent = `${Math.round(state.cropZoom * 100)}%`;
+    drawCropCanvas();
+    showAlert($("enrollStatus"), "✂️ Geser & zoom agar wajahmu pas di lingkaran, lalu klik 'Pakai Area Ini'.", "info");
+  }
+
+  async function loadBlobIntoCropper(blob) {
+    const img = new Image();
+    await blobToImageElement(blob, img);
+    state.cropImg = img;
+    state.cropZoom = 1;
+    state.cropPanX = 0;
+    state.cropPanY = 0;
+    openCropperUI();
+  }
+
   function openFaceModal() {
     state.enrollBlob = null;
     state.enrollDescriptor = null;
+    state.cropImg = null;
+    state.cropZoom = 1;
+    state.cropPanX = 0;
+    state.cropPanY = 0;
     $("btnSaveFace").disabled = true;
+    $("enrollCropWrap").classList.add("hidden");
     $("enrollPreviewWrap").classList.add("hidden");
+    $("btnRecropFace").classList.add("hidden");
     $("enrollCameraBox").classList.add("hidden");
     showAlert($("enrollStatus"), "", "info");
     $("faceModal").classList.remove("hidden");
@@ -629,6 +759,7 @@
 
   function closeFaceModal() {
     stopStream("enrollStream");
+    state.cropDragging = false;
     $("enrollCameraBox").classList.add("hidden");
     $("faceModal").classList.add("hidden");
   }
@@ -637,6 +768,7 @@
     state.enrollBlob = null;
     state.enrollDescriptor = null;
     $("btnSaveFace").disabled = true;
+    $("enrollCropWrap").classList.add("hidden");
 
     const wrap = $("enrollPreviewWrap");
     const img = $("enrollPreviewImg");
@@ -644,6 +776,7 @@
     const statusEl = $("enrollStatus");
 
     wrap.classList.remove("hidden");
+    $("btnRecropFace").classList.toggle("hidden", !state.cropImg);
     await blobToImageElement(blob, img);
 
     try {
@@ -853,6 +986,41 @@
       }
     });
 
+    $("btnEditAnniversary").addEventListener("click", () => {
+      $("anniversaryEditForm").classList.toggle("hidden");
+    });
+    $("btnCancelAnniversary").addEventListener("click", () => {
+      $("anniversaryEditForm").classList.add("hidden");
+    });
+    $("anniversaryEditForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = $("anniversaryInput").value;
+      if (!val) {
+        showToast("Pilih tanggal jadian terlebih dahulu.");
+        return;
+      }
+      $("btnSaveAnniversary").disabled = true;
+      try {
+        const res = await rpc("update_anniversary_date", { p_date: val });
+        showToast(res.message);
+        await refreshApp();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        $("btnSaveAnniversary").disabled = false;
+      }
+    });
+    $("btnClearAnniversary").addEventListener("click", async () => {
+      if (!confirm("Hapus tanggal jadian?")) return;
+      try {
+        const res = await rpc("update_anniversary_date", { p_date: null });
+        showToast(res.message);
+        await refreshApp();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
     $("btnOpenFaceModal").addEventListener("click", openFaceModal);
     $("btnBannerEnroll").addEventListener("click", openFaceModal);
     $("btnDashEnroll").addEventListener("click", openFaceModal);
@@ -860,7 +1028,7 @@
 
     $("enrollFileInput").addEventListener("change", (e) => {
       const file = e.target.files?.[0];
-      if (file) processEnrollBlob(file);
+      if (file) loadBlobIntoCropper(file).catch((err) => showToast("Gagal memuat foto: " + err.message));
       e.target.value = "";
     });
 
@@ -888,7 +1056,52 @@
       const blob = await captureVideoToBlob($("enrollVideo"), state.enrollCam.mirror);
       stopStream("enrollStream");
       $("enrollCameraBox").classList.add("hidden");
-      if (blob) processEnrollBlob(blob);
+      if (blob) loadBlobIntoCropper(blob).catch((err) => showToast("Gagal memuat foto: " + err.message));
+    });
+
+    const cropCanvas = $("enrollCropCanvas");
+    cropCanvas.addEventListener("pointerdown", (e) => {
+      if (!state.cropImg) return;
+      state.cropDragging = true;
+      state.cropDragStartX = e.clientX - state.cropPanX;
+      state.cropDragStartY = e.clientY - state.cropPanY;
+      cropCanvas.setPointerCapture(e.pointerId);
+    });
+    cropCanvas.addEventListener("pointermove", (e) => {
+      if (!state.cropDragging) return;
+      state.cropPanX = e.clientX - state.cropDragStartX;
+      state.cropPanY = e.clientY - state.cropDragStartY;
+      drawCropCanvas();
+    });
+    const endCropDrag = () => {
+      state.cropDragging = false;
+    };
+    cropCanvas.addEventListener("pointerup", endCropDrag);
+    cropCanvas.addEventListener("pointercancel", endCropDrag);
+
+    $("enrollCropZoom").addEventListener("input", (e) => {
+      state.cropZoom = Number(e.target.value) || 1;
+      $("enrollCropZoomLabel").textContent = `${Math.round(state.cropZoom * 100)}%`;
+      drawCropCanvas();
+    });
+    $("btnResetCrop").addEventListener("click", () => {
+      state.cropZoom = 1;
+      state.cropPanX = 0;
+      state.cropPanY = 0;
+      $("enrollCropZoom").value = "1";
+      $("enrollCropZoomLabel").textContent = "100%";
+      drawCropCanvas();
+    });
+    $("btnApplyCrop").addEventListener("click", async () => {
+      try {
+        const croppedBlob = await exportCroppedFaceBlob();
+        await processEnrollBlob(croppedBlob);
+      } catch (err) {
+        showAlert($("enrollStatus"), err.message, "error");
+      }
+    });
+    $("btnRecropFace").addEventListener("click", () => {
+      if (state.cropImg) openCropperUI();
     });
 
     $("btnSaveFace").addEventListener("click", async () => {
